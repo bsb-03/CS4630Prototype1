@@ -6,7 +6,7 @@ public class Launcher : MonoBehaviour
 
     void OnCollisionEnter(Collision collision)
     {
-        if (collision.gameObject.CompareTag("DeliveryObject"))
+        if (collision.gameObject.CompareTag("DeliveryObject") || collision.gameObject.CompareTag("Player"))
         {
             Rigidbody rb = collision.rigidbody;
 
