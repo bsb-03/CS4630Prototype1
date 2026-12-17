@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 
 
@@ -30,6 +31,11 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            SceneManager.LoadScene("MainMenu");
+        }
+
         float horizontal = 0f;
         float vertical = 0f;
 
@@ -50,34 +56,35 @@ public class PlayerController : MonoBehaviour
 
     void HandlePlayerMove()
     {
-        Vector3 movement = new Vector3(moveInput.x, 0f, moveInput.y);
-        movement = movement.normalized;
-        movement = Vector3.ProjectOnPlane(movement, floorNormal);
+        Vector3 input = new Vector3(moveInput.x, 0f, moveInput.y);
 
-        Vector3 currentVel = rb.linearVelocity;
-        currentVel.y = 0;
+        // Project first, then normalize
+        Vector3 moveDir = Vector3.ProjectOnPlane(input, floorNormal).normalized;
 
-        if (currentVel.magnitude < maxSpeed)
-        {
-            rb.AddForce(movement * acceleration, ForceMode.Acceleration);
-        }
+        // Measure speed along the slope, not just horizontally
+        Vector3 planeVel = Vector3.ProjectOnPlane(rb.linearVelocity, floorNormal);
+
+        // Accelerate toward the target velocity, so you can still turn at max speed
+        Vector3 needed = (moveDir * maxSpeed - planeVel) / Time.fixedDeltaTime;
+        rb.AddForce(Vector3.ClampMagnitude(needed, acceleration), ForceMode.Acceleration);
     }
 
     void FixedUpdate()
     {
-        if (Physics.Raycast(transform.position, Vector3.down, out RaycastHit hit, raycastDistance, groundLayer))
+        bool grounded = Physics.Raycast(transform.position, Vector3.down,
+            out RaycastHit hit, raycastDistance, groundLayer);
+
+        floorNormal = grounded ? hit.normal : Vector3.up;
+
+        // Cancel the part of gravity that pulls you down the slope
+        if (grounded)
         {
-            floorNormal = hit.normal;
-        }
-        else
-        {
-            floorNormal = Vector3.up; // Default to flat world plane when airborne
+            Vector3 slopeGravity = Vector3.ProjectOnPlane(Physics.gravity, floorNormal);
+            rb.AddForce(-slopeGravity, ForceMode.Acceleration);
         }
 
-        if (moveInput.x != 0 || moveInput.y != 0)
-        {
+        if (moveInput != Vector2.zero)
             HandlePlayerMove();
-        }
     }
 
     public void ResetPlayer()
